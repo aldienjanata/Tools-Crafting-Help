@@ -1,24 +1,20 @@
-# Fort Sterling Crafting Helper — Albion Online
+# Albion Crafting & Refining Helper — Semua Kota & Black Market
 
-Tools web lengkap dan mudah dipahami untuk pemain **Albion Online** yang tinggal di **Fort Sterling**, memiliki akun **Premium**, dan ingin menekuni **Crafting & Wood Refining tanpa gather sendiri** (100% beli bahan lewat Market).
+Tools web **mobile-friendly** yang lengkap dan mudah dipahami untuk pemain **Albion Online** di semua kota (**Fort Sterling, Martlock, Lymhurst, Bridgewatch, Thetford, Caerleon, Brecilien**) dan **Black Market**, khususnya bagi pemain dengan akun **Premium** yang membeli bahan lewat Market (tanpa gather sendiri).
 
 ## Fitur Utama
 
-1. **Cari Barang Cuan (Live Market Opportunity Finder)**
-   - Mengambil harga live dari **Albion Online Data Project (AODP)** untuk server **Asia (East)**, **Americas (West)**, dan **Europe**.
-   - Memfilter item sesuai spesialisasi Fort Sterling (+15% bonus crafting: *Cloth Robes, Plate Helmets, Spears, Hammers, Holy Staffs*) + item populer seperti *Bags & Capes*.
-   - Otomatis mencari kota jual terbaik (Fort Sterling, Royal Cities, Caerleon, atau Black Market).
-2. **Kalkulator Detail & Simulasi Batch**
-   - Menghitung **RRR (Resource Return Rate)** lengkap (`18% Royal City + 15%/40% FS + 59% Focus + Daily Bonus`).
-   - Memisahkan **Modal Awal Beli Bahan** vs **Biaya Bahan Bersih setelah RRR**.
-   - Mendukung **edit harga manual** jika harga di Market in-game berbeda dengan AODP.
-   - Menghitung otomatis **Empty → Full Journal**, **Market Tax (4% Premium / 8% Non-Premium)**, **Setup Fee (2.5%)**, **Station Nutrition Fee**, dan **Estimasi Silver/Focus**.
-3. **Refining Kayu Fort Sterling (+40% Bonus)**
-   - Kalkulator khusus **Logs → Planks (T3–T8, .0–.3)** di Lumbermill Fort Sterling.
-4. **Panduan Pemula Fort Sterling**
-   - Penjelasan lengkap *mulai dari mana*, *strategi modal besar + Premium*, *cara beli bahan pakai Buy Order tanpa gather*, dan *di mana jualnya*.
-5. **Daftar Belanja Bahan (Shopping List)**
-   - Menggabungkan rencana craft menjadi total daftar Buy Order bahan baku + Empty Journal + copy ke clipboard.
+1. **Multi-City Crafting & Refining Bonus (+15% / +40%)**
+   - Pilih kota tempat craft (**Fort Sterling, Martlock, Lymhurst, Bridgewatch, Thetford, Caerleon, Brecilien**), dan tools otomatis menghitung bonus lokal masing-masing kota.
+2. **Cari Barang Cuan (`Live Market Scanner`)**
+   - Mengambil harga live dari **Albion Online Data Project (AODP)** untuk server **Asia (East)**, **Americas (West)**, dan **Europe** (dilengkapi fitur **Auto-Refresh 3 menit**).
+   - Mendukung filter per kota spesialis, kategori, tier (`T4–T7`), dan enchantment (`.0–.2`).
+3. **Refining Semua Kota (+40% Bonus)**
+   - Mendukung **Planks** (Fort Sterling), **Leather** (Martlock), **Cloth** (Lymhurst), **Metal Bars** (Thetford), dan **Stone Blocks** (Bridgewatch).
+4. **Kalkulator Detail & Simulasi Batch**
+   - Menghitung **RRR**, **Market Tax (4% Premium / 8% Non-Premium)**, **Setup Fee (2.5%)**, **Station Nutrition Fee**, **Empty → Full Journal**, serta **Edit Harga Manual**.
+5. **Mobile-Friendly & Daftar Belanja**
+   - Tampilan kartu khusus HP (`<768px`) + panel pengaturan ringkas + **Daftar Belanja Buy Order** yang bisa di-copy ke clipboard.
 
 ## Menjalankan Secara Lokal
 

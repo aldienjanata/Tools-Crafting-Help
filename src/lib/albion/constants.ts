@@ -1,4 +1,11 @@
-import type { AlbionServerId, CityName, CraftingCategory, MaterialType, Tier } from "./types";
+import type {
+  AlbionServerId,
+  CityName,
+  CraftingCategory,
+  CraftingCity,
+  MaterialType,
+  Tier,
+} from "./types";
 
 export const ALBION_SERVERS: Record<
   AlbionServerId,
@@ -16,7 +23,7 @@ export const ALBION_SERVERS: Record<
     label: "Americas (West)",
     shortLabel: "Americas",
     apiBase: "https://west.albion-online-data.com",
-    note: "Server global lama (ping lebih tinggi dari ID).",
+    note: "Server global lama.",
   },
   europe: {
     id: "europe",
@@ -27,32 +34,103 @@ export const ALBION_SERVERS: Record<
   },
 };
 
-export const ROYAL_CITIES: CityName[] = [
+export const ROYAL_CITIES: CraftingCity[] = [
   "Fort Sterling",
+  "Martlock",
   "Lymhurst",
   "Bridgewatch",
-  "Martlock",
   "Thetford",
+];
+
+export const ALL_CRAFT_CITIES: CraftingCity[] = [
+  "Fort Sterling",
+  "Martlock",
+  "Lymhurst",
+  "Bridgewatch",
+  "Thetford",
+  "Caerleon",
+  "Brecilien",
 ];
 
 export const ALL_MARKET_LOCATIONS: CityName[] = [
   "Fort Sterling",
+  "Martlock",
   "Lymhurst",
   "Bridgewatch",
-  "Martlock",
   "Thetford",
   "Caerleon",
   "Black Market",
+  "Brecilien",
 ];
 
+export const CITY_SPECIALTIES: Record<
+  CraftingCity,
+  {
+    refining: string;
+    crafting: string[];
+    zoneType: string;
+    accentColor: string;
+  }
+> = {
+  "Fort Sterling": {
+    refining: "Wood → Planks (+40%)",
+    crafting: ["Cloth Robes", "Plate Helmets", "Spears", "Hammers", "Holy Staffs"],
+    zoneType: "Royal (Aman)",
+    accentColor: "sky",
+  },
+  Martlock: {
+    refining: "Hide → Leather (+40%)",
+    crafting: ["Axes", "Quarterstaffs", "Frost Staffs", "Plate Shoes", "Off-hands"],
+    zoneType: "Royal (Aman)",
+    accentColor: "blue",
+  },
+  Lymhurst: {
+    refining: "Fiber → Cloth (+40%)",
+    crafting: ["Swords", "Bows", "Arcane Staffs", "Leather Hoods", "Leather Shoes"],
+    zoneType: "Royal (Aman)",
+    accentColor: "emerald",
+  },
+  Bridgewatch: {
+    refining: "Stone → Stone Blocks (+40%)",
+    crafting: ["Crossbows", "Daggers", "Cursed Staffs", "Plate Armor", "Cloth Sandals"],
+    zoneType: "Royal (Aman)",
+    accentColor: "amber",
+  },
+  Thetford: {
+    refining: "Ore → Metal Bars (+40%)",
+    crafting: ["Maces", "Nature Staffs", "Fire Staffs", "Leather Armor", "Cloth Cowls"],
+    zoneType: "Royal (Aman)",
+    accentColor: "purple",
+  },
+  Caerleon: {
+    refining: "Tidak ada bonus refining",
+    crafting: ["War Gloves", "Shapeshifter", "Tools & Gathering", "Food"],
+    zoneType: "Red Zone",
+    accentColor: "rose",
+  },
+  Brecilien: {
+    refining: "Tidak ada bonus refining",
+    crafting: ["Bags", "Capes", "Potions"],
+    zoneType: "Mists City",
+    accentColor: "teal",
+  },
+};
+
 export const CATEGORY_LABELS: Record<CraftingCategory, string> = {
-  cloth_robe: "Cloth Robes (+15% FS)",
-  plate_helmet: "Plate Helmets (+15% FS)",
-  spear: "Spears (+15% FS)",
-  hammer: "Hammers (+15% FS)",
-  holy_staff: "Holy Staffs (+15% FS)",
-  wood_refining: "Refining Planks (+40% FS)",
-  bag_cape: "Bags & Capes (Laku Keras)",
+  cloth_robe: "Cloth Robes (FS)",
+  plate_helmet: "Plate Helmets (FS)",
+  spear: "Spears (FS)",
+  hammer: "Hammers (FS)",
+  holy_staff: "Holy Staffs (FS)",
+  axe_frost: "Axes & Frost (Martlock)",
+  sword_bow: "Swords & Bows (Lymhurst)",
+  dagger_xbow: "Daggers, Xbow & Cursed (Bridgewatch)",
+  mace_fire_nature: "Maces, Fire & Nature (Thetford)",
+  armor_other: "Armor Kota Lain (Leather/Plate/Shoes)",
+  offhand: "Off-hands (Martlock)",
+  war_gloves: "War Gloves (Caerleon)",
+  bag_cape: "Bags & Capes (Brecilien)",
+  refining: "Refining Bahan (+40%)",
 };
 
 export const TIER_NAMES: Record<Tier, string> = {
@@ -84,6 +162,15 @@ export const MATERIAL_NAMES: Record<MaterialType, Record<Tier, string>> = {
     7: "Ash Planks",
     8: "Whitewood Planks",
   },
+  ORE: {
+    2: "Copper Ore",
+    3: "Tin Ore",
+    4: "Iron Ore",
+    5: "Titanium Ore",
+    6: "Runite Ore",
+    7: "Meteorite Ore",
+    8: "Adamantium Ore",
+  },
   METALBAR: {
     2: "Copper Bar",
     3: "Bronze Bar",
@@ -92,6 +179,15 @@ export const MATERIAL_NAMES: Record<MaterialType, Record<Tier, string>> = {
     6: "Runite Steel Bar",
     7: "Meteorite Steel Bar",
     8: "Adamantium Steel Bar",
+  },
+  FIBER: {
+    2: "Cotton",
+    3: "Flax",
+    4: "Hemp",
+    5: "Skyflower",
+    6: "Amberleaf Cotton",
+    7: "Sunflax",
+    8: "Ghost Hemp",
   },
   CLOTH: {
     2: "Simple Cloth",
@@ -102,6 +198,15 @@ export const MATERIAL_NAMES: Record<MaterialType, Record<Tier, string>> = {
     7: "Opulent Cloth",
     8: "Baroque Cloth",
   },
+  HIDE: {
+    2: "Rugged Hide",
+    3: "Thin Hide",
+    4: "Medium Hide",
+    5: "Heavy Hide",
+    6: "Robust Hide",
+    7: "Thick Hide",
+    8: "Resilient Hide",
+  },
   LEATHER: {
     2: "Stiff Leather",
     3: "Thick Leather",
@@ -110,6 +215,24 @@ export const MATERIAL_NAMES: Record<MaterialType, Record<Tier, string>> = {
     6: "Hardened Leather",
     7: "Reinforced Leather",
     8: "Fortified Leather",
+  },
+  ROCK: {
+    2: "Limestone",
+    3: "Sandstone",
+    4: "Travertine",
+    5: "Granite",
+    6: "Slate",
+    7: "Basalt",
+    8: "Marble",
+  },
+  STONEBLOCK: {
+    2: "Limestone Block",
+    3: "Sandstone Block",
+    4: "Travertine Block",
+    5: "Granite Block",
+    6: "Slate Block",
+    7: "Basalt Block",
+    8: "Marble Block",
   },
 };
 
@@ -120,7 +243,6 @@ export const JOURNAL_NAMES: Record<string, string> = {
   TOOLMAKER: "Tinker's Journal",
 };
 
-/** Exact journal fame capacity by tier */
 export const JOURNAL_CAPACITY_BY_TIER: Record<number, number> = {
   4: 3600,
   5: 7200,
@@ -129,7 +251,6 @@ export const JOURNAL_CAPACITY_BY_TIER: Record<number, number> = {
   8: 58590,
 };
 
-/** Base crafting fame per item before Premium (used to fill journals) */
 export const BASE_CRAFTING_FAME: Record<
   number,
   { helmet_cape: number; chest_bag: number; weapon_1h: number; weapon_2h: number; refining: number }
@@ -143,20 +264,10 @@ export const BASE_CRAFTING_FAME: Record<
   8: { helmet_cape: 11160, chest_bag: 22320, weapon_1h: 33480, weapon_2h: 44640, refining: 0 },
 };
 
-/**
- * Albion Online constants:
- * - Royal city base production bonus: 18%
- * - Fort Sterling crafting specialty bonus: +15%
- * - Fort Sterling wood refining bonus: +40%
- * - Focus production bonus: +59%
- * - Market Setup Fee (Buy/Sell order): 2.5%
- * - Market Sales Tax: 4% (Premium), 8% (Non-Premium)
- * - Station Nutrition multiplier: 0.1125 * ItemValue
- */
 export const ALBION_ECONOMY = {
   ROYAL_CITY_BASE_BONUS: 18,
-  FS_CRAFT_LOCAL_BONUS: 15,
-  FS_REFINING_LOCAL_BONUS: 40,
+  CRAFT_LOCAL_BONUS: 15,
+  REFINING_LOCAL_BONUS: 40,
   FOCUS_BONUS: 59,
   SETUP_FEE_RATE: 0.025,
   TAX_RATE_PREMIUM: 0.04,
@@ -164,12 +275,12 @@ export const ALBION_ECONOMY = {
   NUTRITION_PER_ITEM_VALUE: 0.1125,
 };
 
-export const REFINING_RATIOS: Record<Tier, { rawLogs: number; prevPlanks: number }> = {
-  2: { rawLogs: 1, prevPlanks: 0 },
-  3: { rawLogs: 2, prevPlanks: 1 },
-  4: { rawLogs: 2, prevPlanks: 1 },
-  5: { rawLogs: 3, prevPlanks: 1 },
-  6: { rawLogs: 4, prevPlanks: 1 },
-  7: { rawLogs: 5, prevPlanks: 1 },
-  8: { rawLogs: 5, prevPlanks: 1 },
+export const REFINING_RATIOS: Record<Tier, { rawQty: number; prevRefinedQty: number }> = {
+  2: { rawQty: 1, prevRefinedQty: 0 },
+  3: { rawQty: 2, prevRefinedQty: 1 },
+  4: { rawQty: 2, prevRefinedQty: 1 },
+  5: { rawQty: 3, prevRefinedQty: 1 },
+  6: { rawQty: 4, prevRefinedQty: 1 },
+  7: { rawQty: 5, prevRefinedQty: 1 },
+  8: { rawQty: 5, prevRefinedQty: 1 },
 };

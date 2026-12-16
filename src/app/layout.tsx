@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Fort Sterling Crafting Helper — Albion Online",
+  title: "Albion Crafting & Refining Helper — Semua Kota & Black Market",
   description:
-    "Tools lengkap & mudah dipahami untuk crafter Fort Sterling di Albion Online: live market profit finder, kalkulator RRR & Focus, refining Planks +40%, dan panduan pemula tanpa gather.",
+    "Tools crafting & refining Albion Online mobile-friendly untuk semua kota (Fort Sterling, Martlock, Lymhurst, Bridgewatch, Thetford, Caerleon, Brecilien): harga live AODP, kalkulator RRR & Focus, dan panduan pemula tanpa gather.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

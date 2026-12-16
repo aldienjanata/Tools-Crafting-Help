@@ -1,14 +1,15 @@
 export type AlbionServerId = "east" | "west" | "europe";
 
-export type CityName =
+export type CraftingCity =
   | "Fort Sterling"
+  | "Martlock"
   | "Lymhurst"
   | "Bridgewatch"
-  | "Martlock"
   | "Thetford"
   | "Caerleon"
-  | "Brecilien"
-  | "Black Market";
+  | "Brecilien";
+
+export type CityName = CraftingCity | "Black Market";
 
 export type CraftingCategory =
   | "cloth_robe"
@@ -16,10 +17,27 @@ export type CraftingCategory =
   | "spear"
   | "hammer"
   | "holy_staff"
+  | "axe_frost"
+  | "sword_bow"
+  | "dagger_xbow"
+  | "mace_fire_nature"
+  | "armor_other"
+  | "offhand"
+  | "war_gloves"
   | "bag_cape"
-  | "wood_refining";
+  | "refining";
 
-export type MaterialType = "PLANKS" | "METALBAR" | "CLOTH" | "LEATHER" | "WOOD";
+export type MaterialType =
+  | "PLANKS"
+  | "METALBAR"
+  | "CLOTH"
+  | "LEATHER"
+  | "STONEBLOCK"
+  | "WOOD"
+  | "HIDE"
+  | "FIBER"
+  | "ORE"
+  | "ROCK";
 
 export type JournalType = "WARRIOR" | "MAGE" | "HUNTER" | "TOOLMAKER";
 
@@ -27,47 +45,35 @@ export type Tier = 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export type Enchantment = 0 | 1 | 2 | 3;
 
 export interface MaterialRequirement {
-  /** Base item key e.g. PLANKS, METALBAR, CLOTH, LEATHER, WOOD */
   materialType: MaterialType;
-  /** Tier of the required material */
   tier: Tier;
-  /** Enchantment of the material (matches item enchantment for crafting/refining) */
   enchantment: Enchantment;
-  /** Quantity required per 1 craft BEFORE RRR */
   quantity: number;
-  /** Friendly English/Indonesian material name */
   label: string;
 }
 
 export interface CraftableItemDef {
-  /** Base key without tier or enchantment, e.g. ARMOR_CLOTH_SET2 */
   baseKey: string;
   name: string;
   category: CraftingCategory;
   station: string;
   slotType: "helmet_cape" | "chest_bag" | "weapon_1h" | "weapon_2h" | "refining";
-  isFortSterlingBonus: boolean;
-  /** +15 for FS craft bonus, +40 for FS plank refining, 0 for non-bonus */
-  localBonusPercent: number;
+  /** The city that grants local production bonus (+15% craft or +40% refine) */
+  bonusCity: CraftingCity;
+  bonusPercent: 15 | 40;
   journalType?: JournalType;
-  /** Base recipe builder for a given tier & enchantment */
   materials: Array<{
     materialType: MaterialType;
     tierOffset: 0 | -1;
     quantity: number;
   }>;
-  /** Short practical note in Indonesian for the player */
   tipId: string;
-  /** Where this item usually sells best */
   bestMarketsHint: string;
-  /** Liquidity rating 1-5 */
   liquidity: 1 | 2 | 3 | 4 | 5;
 }
 
 export interface ResolvedCraftItem {
-  /** Exact AODP Item ID e.g. T4_ARMOR_CLOTH_SET2@1 */
   id: string;
-  /** Render icon ID (same as id) */
   iconId: string;
   baseKey: string;
   name: string;
@@ -77,8 +83,8 @@ export interface ResolvedCraftItem {
   category: CraftingCategory;
   station: string;
   slotType: CraftableItemDef["slotType"];
-  isFortSterlingBonus: boolean;
-  localBonusPercent: number;
+  bonusCity: CraftingCity;
+  bonusPercent: 15 | 40;
   itemValue: number;
   baseFame: number;
   journalType?: JournalType;
@@ -108,16 +114,16 @@ export interface AodpPriceEntry {
 export type PriceMap = Record<string, Record<string, AodpPriceEntry>>;
 
 export type MaterialBuyMode = "buy_order" | "instant_buy";
-export type MaterialSourceMode = "fort_sterling" | "cheapest_royal";
+export type MaterialSourceMode = "craft_city" | "cheapest_royal";
 export type SellMode = "sell_order" | "instant_sell";
 export type SellDestinationMode =
   | "best_all"
   | "best_royal"
-  | "Fort Sterling"
-  | "Caerleon"
-  | "Black Market";
+  | "craft_city"
+  | CityName;
 
 export interface CraftingOptions {
+  craftCity: CraftingCity;
   hasPremium: boolean;
   useFocus: boolean;
   dailyBonusPercent: 0 | 10 | 20;
@@ -128,8 +134,7 @@ export interface CraftingOptions {
   sellDestination: SellDestinationMode;
   includeJournals: boolean;
   quantity: number;
-  /** Base focus cost estimate override if user wants; otherwise estimated */
-  focusSpecLevel: number; // 0 to 100
+  focusSpecLevel: number;
 }
 
 export interface MaterialCostDetail {
@@ -149,12 +154,12 @@ export interface MaterialCostDetail {
 
 export interface CraftCalculationResult {
   item: ResolvedCraftItem;
+  isCityBonusActive: boolean;
+  activeLocalBonusPercent: number;
   rrrPercent: number;
   totalProductionBonus: number;
   materials: MaterialCostDetail[];
-  /** Total upfront silver needed to buy materials before RRR refunds come back */
   upfrontMaterialSilver: number;
-  /** Effective net material cost after RRR returns */
   effectiveMaterialCost: number;
   stationFeeTotal: number;
   journalBonusTotal: number;

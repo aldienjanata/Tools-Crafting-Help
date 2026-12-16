@@ -6,40 +6,42 @@ import {
   Calculator,
   Compass,
   Hammer,
+  Layers,
   Shield,
   ShoppingCart,
-  Trees,
   TrendingUp,
 } from "lucide-react";
 import { calculateCraftingProfit } from "@/lib/albion/calculator";
 import {
   buildAllCraftCatalog,
-  buildAllPlankRefiningCatalog,
+  buildAllRefiningCatalog,
   getAllRequiredItemIds,
 } from "@/lib/albion/catalog";
 import type {
   AlbionServerId,
+  CraftingCity,
   CraftingOptions,
   PriceMap,
   ResolvedCraftItem,
   ShoppingPlanEntry,
 } from "@/lib/albion/types";
 import { BatchCalculator } from "./BatchCalculator";
-import { FortSterlingGuide } from "./FortSterlingGuide";
+import { CityCraftingGuide } from "./CityCraftingGuide";
 import { GlobalConfigBar } from "./GlobalConfigBar";
 import { OpportunityFinder } from "./OpportunityFinder";
+import { RefiningLab } from "./RefiningLab";
 import { ShoppingListDrawer } from "./ShoppingListDrawer";
-import { WoodRefiningLab } from "./WoodRefiningLab";
 
 type ActiveTab = "finder" | "calculator" | "refining" | "guide";
 
 const DEFAULT_OPTIONS: CraftingOptions = {
+  craftCity: "Fort Sterling",
   hasPremium: true,
   useFocus: false,
   dailyBonusPercent: 0,
   stationFeePer100Nutrition: 400,
   materialBuyMode: "buy_order",
-  materialSourceMode: "fort_sterling",
+  materialSourceMode: "craft_city",
   sellMode: "sell_order",
   sellDestination: "best_all",
   includeJournals: true,
@@ -52,7 +54,7 @@ export function CraftingDashboard() {
     () => buildAllCraftCatalog([4, 5, 6, 7], [0, 1, 2]),
     []
   );
-  const refiningCatalog = useMemo(() => buildAllPlankRefiningCatalog(), []);
+  const refiningCatalog = useMemo(() => buildAllRefiningCatalog(), []);
   const fullCatalog = useMemo(
     () => [...craftCatalog, ...refiningCatalog],
     [craftCatalog, refiningCatalog]
@@ -66,6 +68,7 @@ export function CraftingDashboard() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("finder");
   const [server, setServer] = useState<AlbionServerId>("east");
   const [options, setOptions] = useState<CraftingOptions>(DEFAULT_OPTIONS);
+  const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
   const [selectedCalcItem, setSelectedCalcItem] = useState<ResolvedCraftItem>(
     () =>
       craftCatalog.find((i) => i.id === "T4_ARMOR_CLOTH_SET2@1") ||
@@ -83,11 +86,10 @@ export function CraftingDashboard() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const hasLoadedStorageRef = useRef(false);
 
-  // Load saved preferences gently on client mount
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
-        const savedServer = localStorage.getItem("fs_helper_server");
+        const savedServer = localStorage.getItem("albion_helper_server");
         if (
           savedServer === "east" ||
           savedServer === "west" ||
@@ -95,11 +97,16 @@ export function CraftingDashboard() {
         ) {
           setServer(savedServer);
         }
-        const savedOpts = localStorage.getItem("fs_helper_options");
+        const savedOpts = localStorage.getItem("albion_helper_options");
         if (savedOpts) {
-          setOptions((prev) => ({ ...prev, ...JSON.parse(savedOpts) }));
+          const parsed = JSON.parse(savedOpts);
+          // Migrate old materialSourceMode value if present
+          if (parsed.materialSourceMode === "fort_sterling") {
+            parsed.materialSourceMode = "craft_city";
+          }
+          setOptions((prev) => ({ ...prev, ...parsed }));
         }
-        const savedList = localStorage.getItem("fs_helper_shopping");
+        const savedList = localStorage.getItem("albion_helper_shopping");
         if (savedList) {
           setShoppingList(JSON.parse(savedList));
         }
@@ -115,9 +122,9 @@ export function CraftingDashboard() {
   useEffect(() => {
     if (!hasLoadedStorageRef.current) return;
     try {
-      localStorage.setItem("fs_helper_server", server);
-      localStorage.setItem("fs_helper_options", JSON.stringify(options));
-      localStorage.setItem("fs_helper_shopping", JSON.stringify(shoppingList));
+      localStorage.setItem("albion_helper_server", server);
+      localStorage.setItem("albion_helper_options", JSON.stringify(options));
+      localStorage.setItem("albion_helper_shopping", JSON.stringify(shoppingList));
     } catch {
       // ignore storage error
     }
@@ -129,29 +136,28 @@ export function CraftingDashboard() {
       setPriceStatusText("Mengambil harga live AODP...");
 
       try {
-        // Split into 2 requests so query strings remain compact
-        const midpoint = Math.ceil(allItemIds.length / 2);
-        const batchA = allItemIds.slice(0, midpoint);
-        const batchB = allItemIds.slice(midpoint);
+        // Split all IDs into batches of 180 to keep API requests fast & URL-safe
+        const batchSize = 180;
+        const batches: string[][] = [];
+        for (let i = 0; i < allItemIds.length; i += batchSize) {
+          batches.push(allItemIds.slice(i, i + batchSize));
+        }
 
         const responses = await Promise.all(
-          [batchA, batchB]
-            .filter((b) => b.length > 0)
-            .map(async (batch) => {
-              const res = await fetch(
-                `/api/prices?server=${targetServer}&items=${encodeURIComponent(
-                  batch.join(",")
-                )}`
-              );
-              if (!res.ok) {
-                throw new Error(`HTTP ${res.status}`);
-              }
-              return res.json();
-            })
+          batches.map(async (batch) => {
+            const res = await fetch(
+              `/api/prices?server=${targetServer}&items=${encodeURIComponent(
+                batch.join(",")
+              )}`
+            );
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status}`);
+            }
+            return res.json();
+          })
         );
 
         const merged: PriceMap = {};
-        let foundTotal = 0;
         let hasError = false;
 
         for (const payload of responses) {
@@ -164,17 +170,17 @@ export function CraftingDashboard() {
           }
         }
 
-        foundTotal = Object.keys(merged).length;
+        const foundTotal = Object.keys(merged).length;
         setPriceMap(merged);
         setLastFetchedAt(new Date().toISOString());
         setPriceStatusText(
           hasError
-            ? `Live (${foundTotal} item terdata, sebagian timeout)`
-            : `Live (${foundTotal} item terdata)`
+            ? `Live (${foundTotal} item, sebagian timeout)`
+            : `Live (${foundTotal} item)`
         );
       } catch {
         setPriceStatusText(
-          "Gagal memuat AODP API — pakai mode edit harga manual di Kalkulator"
+          "Gagal memuat AODP — gunakan edit manual di Kalkulator"
         );
       } finally {
         setIsLoadingPrices(false);
@@ -189,6 +195,17 @@ export function CraftingDashboard() {
     }, 0);
     return () => clearTimeout(timer);
   }, [server, fetchLivePrices]);
+
+  // Auto-refresh every 3 minutes when enabled and tab is visible
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        void fetchLivePrices(server);
+      }
+    }, 180_000);
+    return () => clearInterval(interval);
+  }, [autoRefresh, server, fetchLivePrices]);
 
   const finderResults = useMemo(() => {
     const unitOptions: CraftingOptions = { ...options, quantity: 1 };
@@ -207,6 +224,10 @@ export function CraftingDashboard() {
   const handleSelectForCalculator = (item: ResolvedCraftItem) => {
     setSelectedCalcItem(item);
     setActiveTab("calculator");
+  };
+
+  const handleSelectCity = (city: CraftingCity) => {
+    setOptions((prev) => ({ ...prev, craftCity: city }));
   };
 
   const handleAddToShoppingList = (item: ResolvedCraftItem, qty: number) => {
@@ -232,76 +253,81 @@ export function CraftingDashboard() {
   const tabs: Array<{
     id: ActiveTab;
     label: string;
+    shortLabel: string;
     sublabel: string;
     icon: React.ReactNode;
   }> = [
     {
       id: "finder",
       label: "Cari Barang Cuan",
-      sublabel: "Live Market Scanner",
+      shortLabel: "Cari Cuan",
+      sublabel: "Live Market Semua Kota",
       icon: <TrendingUp className="w-4 h-4" />,
     },
     {
       id: "calculator",
       label: "Kalkulator Detail",
-      sublabel: "Simulasi Batch & Edit Harga",
+      shortLabel: "Kalkulator",
+      sublabel: "Simulasi & Edit Harga",
       icon: <Calculator className="w-4 h-4" />,
     },
     {
       id: "refining",
-      label: "Refining Kayu FS (+40%)",
-      sublabel: "Logs → Planks Fort Sterling",
-      icon: <Trees className="w-4 h-4" />,
+      label: "Refining Semua Kota",
+      shortLabel: "Refining +40%",
+      sublabel: "Planks, Leather, Cloth, Bar, Stone",
+      icon: <Layers className="w-4 h-4" />,
     },
     {
       id: "guide",
-      label: "Panduan Pemula FS",
-      sublabel: "Mulai Dari Mana & Jual Di Mana",
+      label: "Panduan & Peta Kota",
+      shortLabel: "Panduan Kota",
+      sublabel: "Bonus 7 Kota & Strategi",
       icon: <Compass className="w-4 h-4" />,
     },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090d16]/85 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/30 to-amber-500/30 border border-sky-400/40 flex items-center justify-center shadow-lg shadow-sky-500/10">
-              <Shield className="w-5 h-5 text-sky-300" />
+      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090d16]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-sky-500/30 to-amber-500/30 border border-sky-400/40 flex items-center justify-center shrink-0">
+              <Shield className="w-4 h-4 sm:w-5 sm:h-5 text-sky-300" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
-                  Fort Sterling Crafting Helper
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-white truncate">
+                  Albion Crafting Helper
                 </h1>
-                <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">
                   <Hammer className="w-3 h-3" />
-                  Albion Online
+                  7 Kota + Black Market
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                Tools khusus crafter Fort Sterling: 100% beli bahan (tanpa gather) • Premium &amp; Live Market
+              <p className="text-[11px] text-slate-400 truncate">
+                Kota aktif: <strong className="text-amber-300">{options.craftCity}</strong> • Beli bahan tanpa gather
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab("guide")}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer transition-colors"
             >
               <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-              Cara Mulai
+              Panduan
             </button>
             <button
               type="button"
               onClick={() => setIsDrawerOpen(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-xs font-bold text-amber-300 cursor-pointer transition-colors relative"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-xs font-bold text-amber-300 cursor-pointer transition-colors"
             >
               <ShoppingCart className="w-4 h-4" />
-              <span>Daftar Belanja</span>
+              <span className="hidden sm:inline">Daftar Belanja</span>
               {shoppingList.length > 0 ? (
                 <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold leading-none">
                   {shoppingList.length}
@@ -313,21 +339,22 @@ export function CraftingDashboard() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Global Controls */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
         <GlobalConfigBar
           server={server}
           onServerChange={setServer}
           options={options}
           onOptionsChange={setOptions}
           isLoadingPrices={isLoadingPrices}
+          autoRefresh={autoRefresh}
+          onAutoRefreshChange={setAutoRefresh}
           lastFetchedAt={lastFetchedAt}
           priceStatusText={priceStatusText}
           onRefreshPrices={() => fetchLivePrices(server)}
         />
 
-        {/* Navigation Tabs */}
-        <nav className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {/* Mobile-friendly 2x2 / 4-col Navigation Tabs */}
+        <nav className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -335,14 +362,14 @@ export function CraftingDashboard() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`flex items-center gap-2.5 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl border text-left transition-all cursor-pointer ${
                   active
                     ? "bg-gradient-to-br from-sky-500/20 to-amber-500/10 border-sky-400/50 text-white shadow-lg shadow-sky-500/10"
                     : "bg-slate-900/60 border-slate-800/90 text-slate-400 hover:text-slate-200 hover:border-slate-700"
                 }`}
               >
                 <div
-                  className={`p-2 rounded-xl shrink-0 ${
+                  className={`p-1.5 sm:p-2 rounded-xl shrink-0 ${
                     active
                       ? "bg-sky-500/20 text-sky-300"
                       : "bg-slate-800/80 text-slate-400"
@@ -351,10 +378,13 @@ export function CraftingDashboard() {
                   {tab.icon}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold truncate">
+                  <div className="text-xs sm:text-sm font-bold truncate sm:hidden">
+                    {tab.shortLabel}
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold truncate hidden sm:block">
                     {tab.label}
                   </div>
-                  <div className="text-[11px] opacity-75 truncate">
+                  <div className="text-[10px] sm:text-[11px] opacity-75 truncate">
                     {tab.sublabel}
                   </div>
                 </div>
@@ -367,6 +397,7 @@ export function CraftingDashboard() {
         {activeTab === "finder" ? (
           <OpportunityFinder
             results={finderResults}
+            craftCity={options.craftCity}
             useFocus={options.useFocus}
             isLoadingPrices={isLoadingPrices}
             onSelectForCalculator={handleSelectForCalculator}
@@ -387,8 +418,9 @@ export function CraftingDashboard() {
         ) : null}
 
         {activeTab === "refining" ? (
-          <WoodRefiningLab
+          <RefiningLab
             refiningResults={refiningResults}
+            craftCity={options.craftCity}
             useFocus={options.useFocus}
             onSelectForCalculator={handleSelectForCalculator}
             onAddToShoppingList={handleAddToShoppingList}
@@ -396,13 +428,17 @@ export function CraftingDashboard() {
         ) : null}
 
         {activeTab === "guide" ? (
-          <FortSterlingGuide onJumpToTab={(t) => setActiveTab(t)} />
+          <CityCraftingGuide
+            craftCity={options.craftCity}
+            onSelectCity={handleSelectCity}
+            onJumpToTab={(t) => setActiveTab(t)}
+          />
         ) : null}
       </main>
 
       {/* Footer */}
       <footer className="border-t border-slate-800/70 py-4 px-4 sm:px-6 text-center text-[11px] text-slate-500">
-        Fort Sterling Crafting Helper • Data harga live dari{" "}
+        Albion Online Crafting &amp; Refining Helper (All 7 Cities) • Harga live dari{" "}
         <a
           href="https://www.albion-online-data.com/"
           target="_blank"
@@ -410,11 +446,10 @@ export function CraftingDashboard() {
           className="text-sky-400 hover:underline"
         >
           Albion Online Data Project
-        </a>{" "}
-        • Ikon item dari Render API resmi Albion Online.
+        </a>
+        .
       </footer>
 
-      {/* Shopping List Drawer */}
       <ShoppingListDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}

@@ -1,7 +1,8 @@
-import { ALBION_ECONOMY, ROYAL_CITIES } from "./constants";
+import { ALBION_ECONOMY, ALL_MARKET_LOCATIONS, ROYAL_CITIES } from "./constants";
 import type {
   AodpPriceEntry,
   CraftCalculationResult,
+  CraftingCity,
   CraftingOptions,
   MaterialCostDetail,
   PriceMap,
@@ -17,10 +18,23 @@ export function getPriceAgeHours(dateStr?: string): number | null {
 }
 
 export function formatPriceAge(hours: number | null): string {
-  if (hours === null) return "Belum ada data";
+  if (hours === null) return "Kosong";
   if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}m lalu`;
   if (hours < 24) return `${Math.round(hours)}j lalu`;
   return `${Math.round(hours / 24)}h lalu`;
+}
+
+/**
+ * Caerleon & Brecilien are NOT Royal Cities (0% Royal base bonus unless local specialty applies;
+ * actually in Albion, Caerleon & Brecilien have 18% base crafting bonus too for gear,
+ * except Brecilien/Caerleon refining has 0% bonus). We apply 18% base bonus for all cities
+ * and localBonusPercent (+15% / +40%) when craftCity === item.bonusCity.
+ */
+export function getActiveLocalBonus(
+  item: ResolvedCraftItem,
+  craftCity: CraftingCity
+): number {
+  return craftCity === item.bonusCity ? item.bonusPercent : 0;
 }
 
 export function calculateRRR(
@@ -61,7 +75,11 @@ function pickMaterialPrice(
   priceDate: string;
   isEstimatedOrMissing: boolean;
 } {
-  if (manualOverrides && manualOverrides[itemId] !== undefined && manualOverrides[itemId] > 0) {
+  if (
+    manualOverrides &&
+    manualOverrides[itemId] !== undefined &&
+    manualOverrides[itemId] > 0
+  ) {
     return {
       unitPrice: manualOverrides[itemId],
       sourceCity: "Manual",
@@ -71,12 +89,12 @@ function pickMaterialPrice(
   }
 
   const candidateCities =
-    options.materialSourceMode === "fort_sterling"
-      ? ["Fort Sterling"]
+    options.materialSourceMode === "craft_city"
+      ? [options.craftCity]
       : ROYAL_CITIES;
 
   let bestPrice = Infinity;
-  let bestCity = "Fort Sterling";
+  let bestCity = options.craftCity;
   let bestDate = "";
   let estimated = false;
 
@@ -96,7 +114,6 @@ function pickMaterialPrice(
           estimated = false;
         }
       } else if (entry.sell_price_min > 0 && bestPrice === Infinity) {
-        // Fallback estimate if buy order isn't recorded
         bestPrice = Math.round(entry.sell_price_min * 0.88);
         bestCity = city;
         bestDate = entry.sell_price_min_date;
@@ -144,9 +161,12 @@ function pickSellPrice(
     return {
       unitPrice: manualSellOverride,
       sellCity:
-        options.sellDestination === "best_all" || options.sellDestination === "best_royal"
-          ? "Manual"
-          : options.sellDestination,
+        options.sellDestination === "craft_city"
+          ? options.craftCity
+          : options.sellDestination === "best_all" ||
+              options.sellDestination === "best_royal"
+            ? "Manual"
+            : options.sellDestination,
       priceDate: new Date().toISOString(),
       isMissing: false,
     };
@@ -154,9 +174,11 @@ function pickSellPrice(
 
   let candidateCities: string[];
   if (options.sellDestination === "best_all") {
-    candidateCities = [...ROYAL_CITIES, "Caerleon", "Black Market"];
+    candidateCities = [...ALL_MARKET_LOCATIONS];
   } else if (options.sellDestination === "best_royal") {
     candidateCities = [...ROYAL_CITIES];
+  } else if (options.sellDestination === "craft_city") {
+    candidateCities = [options.craftCity];
   } else {
     candidateCities = [options.sellDestination];
   }
@@ -169,7 +191,6 @@ function pickSellPrice(
     const entry = getCityEntry(priceMap, itemId, city);
     if (!entry) continue;
 
-    // On Black Market, instant sell to BM buy orders is the standard reliable price
     const rawPrice =
       city === "Black Market"
         ? options.sellMode === "instant_sell"
@@ -205,12 +226,10 @@ export function estimateFocusCostPerUnit(
   item: ResolvedCraftItem,
   specLevel: number
 ): number {
-  // Approximate base focus cost at 0 spec scales with Item Value
   const baseFocus =
     item.slotType === "refining"
       ? Math.max(12, Math.round(item.itemValue * 1.45))
       : Math.max(40, Math.round(item.itemValue * 0.9));
-  // Each spec level adds ~250 Focus Cost Efficiency (FCE); 10,000 FCE halves cost
   const fce = Math.max(0, Math.min(100, specLevel)) * 280;
   return Math.max(5, Math.round(baseFocus * Math.pow(0.5, fce / 10000)));
 }
@@ -225,8 +244,11 @@ export function calculateCraftingProfit(
   }
 ): CraftCalculationResult {
   const quantity = Math.max(1, Math.floor(options.quantity || 1));
+  const activeLocalBonusPercent = getActiveLocalBonus(item, options.craftCity);
+  const isCityBonusActive = activeLocalBonusPercent > 0;
+
   const { totalProductionBonus, rrr, rrrPercent } = calculateRRR(
-    item.localBonusPercent,
+    activeLocalBonusPercent,
     options.useFocus,
     options.dailyBonusPercent
   );
@@ -277,13 +299,13 @@ export function calculateCraftingProfit(
       unitPrice: picked.unitPrice,
       sourceCity: picked.sourceCity,
       priceDate: picked.priceDate,
-      isEstimatedOrMissing: picked.isEstimatedOrMissing || picked.unitPrice <= 0,
+      isEstimatedOrMissing:
+        picked.isEstimatedOrMissing || picked.unitPrice <= 0,
       effectiveCostTotal,
       upfrontCapitalTotal,
     };
   });
 
-  // Station Usage Fee = ItemValue * 0.1125 * (FeePer100 / 100) * quantity
   const stationFeeTotal = Math.round(
     item.itemValue *
       ALBION_ECONOMY.NUTRITION_PER_ITEM_VALUE *
@@ -291,8 +313,12 @@ export function calculateCraftingProfit(
       quantity
   );
 
-  // Sell price & market taxes
-  const sellPicked = pickSellPrice(priceMap, item.id, options, overrides?.sellPrice);
+  const sellPicked = pickSellPrice(
+    priceMap,
+    item.id,
+    options,
+    overrides?.sellPrice
+  );
   if (sellPicked.isMissing) {
     hasMissingPrices = true;
   }
@@ -311,7 +337,6 @@ export function calculateCraftingProfit(
   );
   const netRevenueTotal = grossRevenueTotal - totalMarketFees;
 
-  // Journals
   let journalFilledCount = 0;
   let journalBonusTotal = 0;
   if (
@@ -322,8 +347,16 @@ export function calculateCraftingProfit(
     item.baseFame > 0
   ) {
     journalFilledCount = (item.baseFame * quantity) / item.journalCapacity;
-    const emptyEntry = getCityEntry(priceMap, item.emptyJournalId, "Fort Sterling");
-    const fullEntry = getCityEntry(priceMap, item.fullJournalId, "Fort Sterling");
+    const emptyEntry = getCityEntry(
+      priceMap,
+      item.emptyJournalId,
+      options.craftCity
+    );
+    const fullEntry = getCityEntry(
+      priceMap,
+      item.fullJournalId,
+      options.craftCity
+    );
     const emptyCost =
       emptyEntry?.sell_price_min || emptyEntry?.buy_price_max || 0;
     const fullSell =
@@ -355,6 +388,8 @@ export function calculateCraftingProfit(
 
   return {
     item,
+    isCityBonusActive,
+    activeLocalBonusPercent,
     rrrPercent,
     totalProductionBonus,
     materials,

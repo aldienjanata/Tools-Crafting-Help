@@ -128,7 +128,7 @@ export function ShoppingListDrawer({
 
   const handleCopy = async () => {
     const lines: string[] = [
-      "=== DAFTAR BELANJA CRAFTING FORT STERLING ===",
+      `=== DAFTAR BELANJA CRAFTING (${globalOptions.craftCity.toUpperCase()}) ===`,
       ...summary.itemBreakdowns.map(
         ({ entry, calc }) =>
           `- Craft ${entry.quantity}x ${entry.item.displayName} (Jual di ${calc.sellCity}, est. profit ${formatSilver(calc.netProfitTotal)} Silver)`
